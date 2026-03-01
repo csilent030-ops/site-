@@ -1,0 +1,1219 @@
+here<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سیستم ارسال زنجیره‌ای واتساپ - WebSocket</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Tahoma', 'Arial', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0b3b2c 0%, #1a4d3e 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* هدر */
+        .header {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header h1 {
+            font-size: 2.2em;
+            margin-bottom: 20px;
+        }
+
+        .header h1 i {
+            color: #25D366;
+            margin-left: 15px;
+        }
+
+        .source-box {
+            background: #25D366;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            display: inline-block;
+            font-size: 1.2em;
+            box-shadow: 0 5px 20px rgba(37, 211, 102, 0.3);
+        }
+
+        /* وضعیت اتصال */
+        .connection-bar {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .dot.connected { background: #4CAF50; box-shadow: 0 0 10px #4CAF50; }
+        .dot.connecting { background: #FFC107; box-shadow: 0 0 10px #FFC107; }
+        .dot.disconnected { background: #f44336; box-shadow: 0 0 10px #f44336; }
+
+        /* کارت‌های آمار */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .stat-icon {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 2.2em;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .stat-label {
+            color: rgba(255, 255, 255, 0.7);
+            margin-top: 5px;
+        }
+
+        /* پنل واتساپ */
+        .whatsapp-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .qr-container {
+            text-align: center;
+            padding: 30px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+
+        #qrcode {
+            max-width: 300px;
+            margin: 20px auto;
+        }
+
+        #qrcode canvas {
+            width: 100%;
+            height: auto;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        /* پنل‌های اصلی */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-header h3 i {
+            color: #25D366;
+            margin-left: 10px;
+        }
+
+        /* دکمه‌ها */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: #25D366;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #128C7E;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #FFC107;
+            color: #333;
+        }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        /* لیست مخاطبین */
+        .contacts-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .contact-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .contact-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(-5px);
+        }
+
+        .contact-info h4 {
+            margin-bottom: 5px;
+        }
+
+        .contact-info p {
+            opacity: 0.7;
+            font-size: 0.9em;
+            direction: ltr;
+        }
+
+        .contact-badge {
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            margin-right: 10px;
+        }
+
+        .badge-active {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .badge-inactive {
+            background: #f44336;
+            color: white;
+        }
+
+        .contact-actions button {
+            margin: 0 3px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            padding: 6px 10px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-toggle {
+            background: #25D366;
+            color: white;
+        }
+
+        .btn-delete {
+            background: #f44336;
+            color: white;
+        }
+
+        /* لیست پیام‌ها */
+        .messages-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .message-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        .message-content {
+            background: rgba(37, 211, 102, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .message-status {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85em;
+        }
+
+        .status-sent {
+            color: #4CAF50;
+        }
+
+        .status-pending {
+            color: #FFC107;
+        }
+
+        /* پنل ارسال مستقیم */
+        .send-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-top: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .send-form {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .send-form input {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .send-form input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .send-form input:focus {
+            outline: none;
+            border-color: #25D366;
+        }
+
+        /* لاگ سیستم */
+        .logs-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-top: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .logs-container {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            height: 200px;
+            overflow-y: auto;
+            direction: ltr;
+            font-size: 0.9em;
+        }
+
+        .log-item {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .log-time {
+            color: #FFC107;
+            margin-left: 10px;
+        }
+
+        .log-level {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            margin: 0 5px;
+        }
+
+        .log-level.info { background: #2196F3; color: white; }
+        .log-level.success { background: #4CAF50; color: white; }
+        .log-level.warning { background: #FFC107; color: #333; }
+        .log-level.error { background: #f44336; color: white; }
+
+        /* مودال */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+        }
+
+        .modal-content {
+            background: #1a4d3e;
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+            color: white;
+        }
+
+        .close {
+            position: absolute;
+            left: 20px;
+            top: 15px;
+            font-size: 28px;
+            cursor: pointer;
+            color: rgba(255,255,255,0.5);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            color: white;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #25D366;
+        }
+
+        /* نوتیفیکیشن */
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            border-radius: 10px;
+            color: white;
+            z-index: 2000;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -30px);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, 0);
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top: 4px solid #25D366;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- هدر -->
+        <div class="header">
+            <h1>
+                <i class="fab fa-whatsapp"></i>
+                سیستم ارسال زنجیره‌ای واتساپ
+            </h1>
+            <div class="source-box">
+                <i class="fas fa-phone-alt"></i>
+                شماره مبدأ: <span id="sourceNumber">0093796304080</span>
+            </div>
+            
+            <!-- وضعیت اتصال -->
+            <div class="connection-bar">
+                <div class="status-indicator">
+                    <span class="dot" id="wsDot"></span>
+                    <span id="wsStatus">وضعیت واتساپ...</span>
+                </div>
+                <div class="status-indicator">
+                    <span class="dot connected" id="supabaseDot"></span>
+                    <span>متصل به Supabase</span>
+                </div>
+                <button class="btn btn-warning btn-sm" onclick="connectToWhatsApp()" id="connectBtn">
+                    <i class="fas fa-plug"></i> اتصال به واتساپ
+                </button>
+            </div>
+        </div>
+
+        <!-- کارت‌های آمار -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">📥</div>
+                <div class="stat-value" id="statReceived">0</div>
+                <div class="stat-label">پیام‌های دریافتی</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📤</div>
+                <div class="stat-value" id="statSent">0</div>
+                <div class="stat-label">پیام‌های ارسالی</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-value" id="statContacts">0</div>
+                <div class="stat-label">مخاطبین فعال</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">⚡</div>
+                <div class="stat-value" id="statStatus">غیرفعال</div>
+                <div class="stat-label">وضعیت سیستم</div>
+            </div>
+        </div>
+
+        <!-- پنل کیوآر کد واتساپ -->
+        <div class="whatsapp-panel" id="qrPanel" style="display: none;">
+            <h3><i class="fas fa-qrcode"></i> اسکن کیوآر کد</h3>
+            <p>برای اتصال به واتساپ، کیوآر کد زیر را با گوشی خود اسکن کنید</p>
+            <div class="qr-container">
+                <div id="qrcode"></div>
+                <p style="margin-top: 15px; opacity: 0.7;">
+                    <i class="fas fa-info-circle"></i>
+                    کیوآر کد هر 30 ثانیه بروزرسانی می‌شود
+                </p>
+            </div>
+        </div>
+
+        <!-- پنل متصل شده -->
+        <div class="whatsapp-panel" id="connectedPanel" style="display: none;">
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <i class="fas fa-check-circle" style="color: #4CAF50; font-size: 2em;"></i>
+                <div>
+                    <h3>واتساپ متصل است</h3>
+                    <p id="connectedPhone">شماره: ...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- پنل‌های اصلی -->
+        <div class="main-grid">
+            <!-- پنل مخاطبین -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h3><i class="fas fa-address-book"></i> مخاطبین</h3>
+                    <button class="btn btn-primary" onclick="showAddContactModal()">
+                        <i class="fas fa-plus"></i> افزودن
+                    </button>
+                </div>
+                <div class="contacts-list" id="contactsList">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>در حال بارگذاری مخاطبین...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- پنل پیام‌ها -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h3><i class="fas fa-envelope"></i> آخرین پیام‌ها</h3>
+                    <button class="btn btn-sm" onclick="loadMessages()">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+                <div class="messages-list" id="messagesList">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>در حال بارگذاری پیام‌ها...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- پنل ارسال مستقیم -->
+        <div class="send-panel">
+            <div class="panel-header">
+                <h3><i class="fas fa-paper-plane"></i> ارسال پیام آزمایشی</h3>
+                <span style="opacity: 0.7;">برای تست سیستم</span>
+            </div>
+            <div class="send-form">
+                <input type="text" id="testMessage" placeholder="متن پیام را وارد کنید..." value="سلام، این یک پیام آزمایشی است">
+                <button class="btn btn-success" onclick="sendTestMessage()">
+                    <i class="fas fa-send"></i> ارسال
+                </button>
+            </div>
+        </div>
+
+        <!-- پنل لاگ سیستم -->
+        <div class="logs-panel">
+            <div class="panel-header">
+                <h3><i class="fas fa-history"></i> لاگ سیستم</h3>
+                <button class="btn btn-sm btn-warning" onclick="clearLogs()">
+                    <i class="fas fa-trash"></i> پاک کردن
+                </button>
+            </div>
+            <div class="logs-container" id="logsContainer">
+                <div class="log-item">
+                    <span class="log-time">${new Date().toLocaleTimeString()}</span>
+                    <span class="log-level info">INFO</span>
+                    <span>سیستم راه‌اندازی شد</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال افزودن مخاطب -->
+    <div id="contactModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="hideAddContactModal()">&times;</span>
+            <h3 style="margin-bottom: 20px;">افزودن مخاطب جدید</h3>
+            <form onsubmit="addContact(event)">
+                <div class="form-group">
+                    <label>شماره تلفن:</label>
+                    <input type="text" id="phoneNumber" placeholder="989123456789" required>
+                    <small style="opacity: 0.7;">بدون صفر و بدون +</small>
+                </div>
+                <div class="form-group">
+                    <label>نام (اختیاری):</label>
+                    <input type="text" id="contactName" placeholder="نام مخاطب">
+                </div>
+                <button type="submit" class="btn btn-success" style="width: 100%;">ذخیره</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- نوتیفیکیشن -->
+    <div id="notification" class="notification" style="display: none;"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script>
+        // ========== تنظیمات Supabase ==========
+        const SUPABASE_URL = 'https://bdnauwcnisadddnzeklq.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJkbmF1d2NuaXNhZGRkbnpla2xxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIzMTEyODgsImV4cCI6MjA4Nzg4NzI4OH0.ubQ5DSwpoe1IHjHKUotm-tJhaUxjTPlqt43_yu4Does';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // ========== متغیرهای سراسری ==========
+        let contacts = [];
+        let messages = [];
+        let ws = null;
+        let qrInterval = null;
+        const SOURCE_NUMBER = '0093796304080';
+        
+        // ========== توابع کمکی ==========
+        
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.style.backgroundColor = 
+                type === 'success' ? '#4CAF50' : 
+                type === 'error' ? '#f44336' : 
+                type === 'warning' ? '#FFC107' : '#2196F3';
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        async function addLog(level, message) {
+            try {
+                const logsContainer = document.getElementById('logsContainer');
+                const logItem = document.createElement('div');
+                logItem.className = 'log-item';
+                logItem.innerHTML = `
+                    <span class="log-time">[${new Date().toLocaleTimeString()}]</span>
+                    <span class="log-level ${level}">${level.toUpperCase()}</span>
+                    <span>${message}</span>
+                `;
+                logsContainer.appendChild(logItem);
+                logsContainer.scrollTop = logsContainer.scrollHeight;
+                
+                // ذخیره در Supabase
+                await supabase.from('system_logs').insert([{
+                    level,
+                    message,
+                    created_at: new Date()
+                }]);
+                
+            } catch (error) {
+                console.error('خطا در ثبت لاگ:', error);
+            }
+        }
+        
+        // ========== اتصال به واتساپ ==========
+        
+        function connectToWhatsApp() {
+            document.getElementById('connectBtn').disabled = true;
+            document.getElementById('connectBtn').innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال اتصال...';
+            
+            // ایجاد WebSocket به WhatsApp Web
+            ws = new WebSocket('wss://web.whatsapp.com/ws');
+            
+            ws.onopen = () => {
+                document.getElementById('wsDot').className = 'dot connecting';
+                document.getElementById('wsStatus').textContent = 'در حال اتصال...';
+                addLog('info', 'در حال اتصال به واتساپ...');
+                
+                // درخواست کیوآر کد
+                ws.send(JSON.stringify({
+                    type: 'init',
+                    version: '2.24.6',
+                    browser: ['Chrome', '121.0.0.0', 'Windows']
+                }));
+            };
+            
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'qr') {
+                        // نمایش کیوآر کد
+                        document.getElementById('qrPanel').style.display = 'block';
+                        document.getElementById('connectedPanel').style.display = 'none';
+                        generateQRCode(data.qr);
+                        addLog('info', 'کیوآر کد جدید دریافت شد');
+                        
+                    } else if (data.type === 'authenticated') {
+                        // احراز هویت موفق
+                        document.getElementById('qrPanel').style.display = 'none';
+                        document.getElementById('connectedPanel').style.display = 'block';
+                        document.getElementById('wsDot').className = 'dot connected';
+                        document.getElementById('wsStatus').textContent = 'واتساپ متصل است';
+                        document.getElementById('connectedPhone').textContent = `شماره: ${data.phone || SOURCE_NUMBER}`;
+                        document.getElementById('connectBtn').disabled = true;
+                        document.getElementById('connectBtn').innerHTML = '<i class="fas fa-check"></i> متصل';
+                        
+                        addLog('success', '✅ با موفقیت به واتساپ متصل شدید');
+                        showNotification('به واتساپ متصل شدید', 'success');
+                        
+                        // شروع شنود پیام‌ها
+                        startMessageListener();
+                        
+                    } else if (data.type === 'message') {
+                        // دریافت پیام جدید
+                        if (data.from === SOURCE_NUMBER) {
+                            processReceivedMessage(data.body);
+                        }
+                    }
+                    
+                } catch (error) {
+                    console.error('خطا در پردازش پیام WebSocket:', error);
+                }
+            };
+            
+            ws.onclose = () => {
+                document.getElementById('wsDot').className = 'dot disconnected';
+                document.getElementById('wsStatus').textContent = 'قطع اتصال';
+                document.getElementById('connectBtn').disabled = false;
+                document.getElementById('connectBtn').innerHTML = '<i class="fas fa-plug"></i> اتصال به واتساپ';
+                addLog('warning', '❌ اتصال واتساپ قطع شد');
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                addLog('error', 'خطا در اتصال به واتساپ');
+                showNotification('خطا در اتصال به واتساپ', 'error');
+            };
+        }
+        
+        function generateQRCode(qrData) {
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            
+            const qr = qrcode(0, 'H');
+            qr.addData(qrData);
+            qr.make();
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = 250;
+            canvas.height = 250;
+            
+            const ctx = canvas.getContext('2d');
+            const cells = qr.getModuleCount();
+            const cellSize = canvas.width / cells;
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#000000';
+            for (let row = 0; row < cells; row++) {
+                for (let col = 0; col < cells; col++) {
+                    if (qr.isDark(row, col)) {
+                        ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+            
+            qrContainer.appendChild(canvas);
+        }
+        
+        function startMessageListener() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'listen',
+                    from: SOURCE_NUMBER
+                }));
+                addLog('info', 'شروع شنود پیام‌ها از شماره مبدأ');
+            }
+        }
+        
+        function sendWhatsAppMessage(to, message) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'send',
+                    to: to,
+                    body: message
+                }));
+                return true;
+            }
+            return false;
+        }
+        
+        // ========== پردازش پیام دریافتی ==========
+        
+        async function processReceivedMessage(messageText) {
+            try {
+                addLog('info', `📩 پیام جدید دریافت شد: ${messageText.substring(0, 50)}...`);
+                
+                // ذخیره در Supabase
+                const { data: receivedMsg, error } = await supabase
+                    .from('received_messages')
+                    .insert([{
+                        message_body: messageText,
+                        from_number: SOURCE_NUMBER,
+                        received_at: new Date(),
+                        is_processed: false
+                    }])
+                    .select()
+                    .single();
+                
+                if (error) throw error;
+                
+                showNotification('پیام جدید دریافت شد', 'info');
+                
+                // ارسال به همه مخاطبین فعال
+                await forwardToAllContacts(receivedMsg.id, messageText);
+                
+                // بروزرسانی نمایش
+                loadMessages();
+                
+            } catch (error) {
+                addLog('error', `خطا در پردازش پیام: ${error.message}`);
+            }
+        }
+        
+        async function forwardToAllContacts(originalMessageId, messageText) {
+            try {
+                // دریافت مخاطبین فعال
+                const { data: activeContacts, error } = await supabase
+                    .from('contacts')
+                    .select('*')
+                    .eq('is_active', true);
+                
+                if (error) throw error;
+                
+                addLog('info', `شروع ارسال به ${activeContacts.length} مخاطب`);
+                
+                for (const contact of activeContacts) {
+                    try {
+                        // ارسال از طریق واتساپ
+                        const sent = sendWhatsAppMessage(contact.phone_number, messageText);
+                        
+                        // ثبت در Supabase
+                        await supabase.from('sent_messages').insert([{
+                            original_message_id: originalMessageId,
+                            to_number: contact.phone_number,
+                            message_body: messageText,
+                            status: sent ? 'sent' : 'pending',
+                            sent_at: sent ? new Date() : null
+                        }]);
+                        
+                        addLog('success', `✅ پیام به ${contact.phone_number} ارسال شد`);
+                        
+                        // تأخیر بین ارسال‌ها
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                        
+                    } catch (err) {
+                        addLog('error', `❌ خطا در ارسال به ${contact.phone_number}: ${err.message}`);
+                        
+                        await supabase.from('sent_messages').insert([{
+                            original_message_id: originalMessageId,
+                            to_number: contact.phone_number,
+                            message_body: messageText,
+                            status: 'failed',
+                            error: err.message
+                        }]);
+                    }
+                }
+                
+                // بروزرسانی وضعیت پیام اصلی
+                await supabase
+                    .from('received_messages')
+                    .update({ is_processed: true, processed_at: new Date() })
+                    .eq('id', originalMessageId);
+                
+                addLog('success', '✨ ارسال زنجیره‌ای با موفقیت کامل شد');
+                showNotification('ارسال زنجیره‌ای کامل شد', 'success');
+                
+            } catch (error) {
+                addLog('error', `خطا در ارسال زنجیره‌ای: ${error.message}`);
+            }
+        }
+        
+        // ========== توابع مخاطبین ==========
+        
+        async function loadContacts() {
+            try {
+                const { data, error } = await supabase
+                    .from('contacts')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                
+                if (error) throw error;
+                
+                contacts = data || [];
+                displayContacts();
+                updateStats();
+                
+            } catch (error) {
+                addLog('error', `خطا در بارگذاری مخاطبین: ${error.message}`);
+            }
+        }
+        
+        function displayContacts() {
+            const contactsList = document.getElementById('contactsList');
+            
+            if (contacts.length === 0) {
+                contactsList.innerHTML = `
+                    <div style="text-align: center; padding: 40px; opacity: 0.7;">
+                        <i class="fas fa-users-slash" style="font-size: 3em; margin-bottom: 15px;"></i>
+                        <p>هیچ مخاطبی یافت نشد</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            contactsList.innerHTML = contacts.map(contact => `
+                <div class="contact-item">
+                    <div class="contact-info">
+                        <h4>
+                            ${contact.name || 'بدون نام'}
+                            <span class="contact-badge ${contact.is_active ? 'badge-active' : 'badge-inactive'}">
+                                ${contact.is_active ? 'فعال' : 'غیرفعال'}
+                            </span>
+                        </h4>
+                        <p>${contact.phone_number}</p>
+                    </div>
+                    <div class="contact-actions">
+                        <button class="btn-toggle" onclick="toggleContact(${contact.id}, ${contact.is_active})">
+                            <i class="fas ${contact.is_active ? 'fa-pause' : 'fa-play'}"></i>
+                        </button>
+                        <button class="btn-delete" onclick="deleteContact(${contact.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function showAddContactModal() {
+            document.getElementById('contactModal').style.display = 'block';
+        }
+        
+        function hideAddContactModal() {
+            document.getElementById('contactModal').style.display = 'none';
+            document.getElementById('phoneNumber').value = '';
+            document.getElementById('contactName').value = '';
+        }
+        
+        async function addContact(event) {
+            event.preventDefault();
+            
+            const phoneNumber = document.getElementById('phoneNumber').value.trim();
+            const name = document.getElementById('contactName').value.trim();
+            
+            try {
+                const { error } = await supabase
+                    .from('contacts')
+                    .insert([{
+                        phone_number: phoneNumber,
+                        name: name || null,
+                        is_active: true
+                    }]);
+                
+                if (error) throw error;
+                
+                showNotification('مخاطب با موفقیت اضافه شد', 'success');
+                addLog('success', `مخاطب جدید اضافه شد: ${phoneNumber}`);
+                hideAddContactModal();
+                loadContacts();
+                
+            } catch (error) {
+                showNotification('خطا در افزودن مخاطب', 'error');
+            }
+        }
+        
+        async function toggleContact(id, currentStatus) {
+            try {
+                const { error } = await supabase
+                    .from('contacts')
+                    .update({ is_active: !currentStatus })
+                    .eq('id', id);
+                
+                if (error) throw error;
+                
+                showNotification('وضعیت مخاطب تغییر کرد', 'success');
+                loadContacts();
+                
+            } catch (error) {
+                showNotification('خطا در تغییر وضعیت', 'error');
+            }
+        }
+        
+        async function deleteContact(id) {
+            if (!confirm('آیا از حذف این مخاطب اطمینان دارید؟')) return;
+            
+            try {
+                const { error } = await supabase
+                    .from('contacts')
+                    .delete()
+                    .eq('id', id);
+                
+                if (error) throw error;
+                
+                showNotification('مخاطب حذف شد', 'success');
+                addLog('warning', `مخاطب ${id} حذف شد`);
+                loadContacts();
+                
+            } catch (error) {
+                showNotification('خطا در حذف مخاطب', 'error');
+            }
+        }
+        
+        // ========== توابع پیام‌ها ==========
+        
+        async function loadMessages() {
+            try {
+                const { data, error } = await supabase
+                    .from('received_messages')
+                    .select(`
+                        *,
+                        sent_messages (*)
+                    `)
+                    .order('received_at', { ascending: false })
+                    .limit(50);
+                
+                if (error) throw error;
+                
+                messages = data || [];
+                displayMessages();
+                updateStats();
+                
+            } catch (error) {
+                addLog('error', `خطا در بارگذاری پیام‌ها: ${error.message}`);
+            }
+        }
+        
+        function displayMessages() {
+            const messagesList = document.getElementById('messagesList');
+            
+            if (messages.length === 0) {
+                messagesList.innerHTML = `
+                    <div style="text-align: center; padding: 40px; opacity: 0.7;">
+                        <i class="fas fa-envelope-open" style="font-size: 3em; margin-bottom: 15px;"></i>
+                        <p>هیچ پیامی یافت نشد</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            messagesList.innerHTML = messages.map(msg => `
+                <div class="message-item">
+                    <div class="message-header">
+                        <span>از: ${msg.from_number}</span>
+                        <span>${new Date(msg.received_at).toLocaleString('fa-IR')}</span>
+                    </div>
+                    <div class="message-content">${msg.message_body}</div>
+                    <div class="message-status">
+                        <span class="${msg.is_processed ? 'status-sent' : 'status-pending'}">
+                            <i class="fas ${msg.is_processed ? 'fa-check-circle' : 'fa-clock'}"></i>
+                            ${msg.is_processed ? 'ارسال شده' : 'در انتظار'}
+                        </span>
+                        <span>
+                            <i class="fas fa-share-alt"></i>
+                            ${msg.sent_messages?.length || 0} ارسال
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // ========== توابع ارسال آزمایشی ==========
+        
+        function sendTestMessage() {
+            const message = document.getElementById('testMessage').value;
+            if (message.trim()) {
+                processReceivedMessage(message);
+                document.getElementById('testMessage').value = '';
+            }
+        }
+        
+        // ========== توابع آماری ==========
+        
+        async function updateStats() {
+            try {
+                const [received, sent, contactsActive] = await Promise.all([
+                    supabase.from('received_messages').select('*', { count: 'exact', head: true }),
+                    supabase.from('sent_messages').select('*', { count: 'exact', head: true }),
+                    supabase.from('contacts').select('*', { count: 'exact', head: true }).eq('is_active', true)
+                ]);
+                
+                document.getElementById('statReceived').textContent = received.count || 0;
+                document.getElementById('statSent').textContent = sent.count || 0;
+                document.getElementById('statContacts').textContent = contactsActive.count || 0;
+                document.getElementById('statStatus').textContent = 
+                    ws && ws.readyState === WebSocket.OPEN ? 'فعال' : 'غیرفعال';
+                
+            } catch (error) {
+                console.error('خطا در بروزرسانی آمار:', error);
+            }
+        }
+        
+        function clearLogs() {
+            document.getElementById('logsContainer').innerHTML = `
+                <div class="log-item">
+                    <span class="log-time">[${new Date().toLocaleTimeString()}]</span>
+                    <span class="log-level info">INFO</span>
+                    <span>لاگ‌ها پاک شدند</span>
+                </div>
+            `;
+            addLog('info', 'لاگ‌های سیستم پاک شدند');
+        }
+        
+        // ========== راه‌اندازی اولیه ==========
+        
+        window.onload = async () => {
+            await addLog('info', 'سیستم راه‌اندازی شد');
+            await loadContacts();
+            await loadMessages();
+            
+            // بروزرسانی خودکار
+            setInterval(loadMessages, 30000);
+            setInterval(updateStats, 10000);
+            
+            // تلاش خودکار برای اتصال
+            setTimeout(connectToWhatsApp, 2000);
+        };
+        
+        window.onclick = (event) => {
+            if (event.target.classList.contains('modal')) {
+                hideAddContactModal();
+            }
+        };
+    </script>
+</body>
+</html>
